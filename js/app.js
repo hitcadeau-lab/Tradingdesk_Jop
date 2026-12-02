@@ -3,7 +3,7 @@
   const root = document.getElementById("view");
 
   function parse() {
-    const raw = location.hash.replace(/^#/, "") || "/markt";
+    const raw = location.hash.replace(/^#/, "") || "/week"; // de Week is je startpunt
     const [path, qs] = raw.split("?");
     const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
     return { parts, query: new URLSearchParams(qs || "") };

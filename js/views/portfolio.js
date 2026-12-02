@@ -129,15 +129,20 @@
         </div>
       </div>
 
-      <div class="kpis">
+      <!-- De vier getallen die er echt toe doen; de rest staat onder "Alle statistieken". -->
+      <div class="kpis kpis-hero">
+        ${kpi("Huidig saldo", money(p.balance), signClass(p.netPnl), `start ${money(p.startingCapital)}`)}
+        ${kpi("Net PnL", money(p.netPnl), signClass(p.netPnl), pct(p.totalReturn, 2) + " rendement")}
+        ${kpi("Expectancy", r(p.expectancy), signClass(p.expectancy), "gem. R per trade · het belangrijkste getal")}
+        ${kpi("Win rate", pct(p.winRate), "", `${p.wins} win · ${p.losses} verlies · ${p.open.length} open`)}
+      </div>
+      <details class="kpi-more">
+        <summary>Alle statistieken</summary>
+      <div class="kpis small">
         ${kpi("Startkapitaal", money(p.startingCapital))}
-        ${kpi("Huidig saldo", money(p.balance), signClass(p.netPnl))}
-        ${kpi("Net PnL", money(p.netPnl), signClass(p.netPnl))}
         ${kpi("Totaal rendement", pct(p.totalReturn, 2), signClass(p.totalReturn))}
         ${kpi("Trades genomen", p.taken, "", `${p.open.length} open`)}
         ${kpi("Wins / Losses", `${p.wins} / ${p.losses}`)}
-        ${kpi("Win rate", pct(p.winRate))}
-        ${kpi("Expectancy", r(p.expectancy), signClass(p.expectancy), "gem. R per trade")}
         ${kpi("Profit factor", num(p.profitFactor))}
         ${kpi("Gem. winst", money(p.avgWin), "pos")}
         ${kpi("Gem. verlies", money(p.avgLoss), "neg")}
@@ -155,6 +160,7 @@
             : "papier-trades automatisch, andere trades vul je in bij het sluiten"
         )}
       </div>
+      </details>
       <div id="kr-portfolio"></div>
 
       <section class="panel">

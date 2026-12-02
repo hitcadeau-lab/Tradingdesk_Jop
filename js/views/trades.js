@@ -460,7 +460,10 @@
                   }> ${esc(o)}</label>`
               )
               .join("")}</div>`
-          : `<select data-cl="${item.key}"><option value="">— kies —</option>${opt(item.options, a.value)}</select>`;
+          : // Eén tik per antwoord (knoppen); het verborgen veld houdt de waarde vast voor het opslaan.
+            `<div class="cl-opts" role="radiogroup" aria-label="${esc(item.q)}">${item.options
+              .map((o) => `<button type="button" class="cl-opt ${o === a.value ? "on" : ""} ${item.good.includes(o) ? "good" : "bad"}" data-clopt="${item.key}" data-val="${esc(o)}" role="radio" aria-checked="${o === a.value}">${esc(o)}</button>`)
+              .join("")}</div><select data-cl="${item.key}" hidden><option value="">— kies —</option>${opt(item.options, a.value)}</select>`;
       return `<div class="cl-item" data-item="${item.key}">
           <div class="cl-status" aria-hidden="true"></div>
           <div class="cl-body">
@@ -760,6 +763,19 @@
       ["#ex-on", "#ex-entry", "#ex-lev"].forEach((sel) => root.querySelector(sel).addEventListener("change", paintExchange));
     }
 
+    form.querySelectorAll("[data-clopt]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const sel = form.querySelector(`select[data-cl="${b.dataset.clopt}"]`);
+        sel.value = sel.value === b.dataset.val ? "" : b.dataset.val; // nogmaals tikken = leegmaken
+        form.querySelectorAll(`[data-clopt="${b.dataset.clopt}"]`).forEach((x) => {
+          const on = x.dataset.val === sel.value;
+          x.classList.toggle("on", on);
+          x.setAttribute("aria-checked", on);
+        });
+        sel.dispatchEvent(new Event("input", { bubbles: true }));
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      })
+    );
     form.addEventListener("input", () => {
       paintChecklist();
       paintCalc();

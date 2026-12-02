@@ -95,7 +95,7 @@
   // ---------- Pagina ----------
   function render(root) {
     teardown();
-    viewKey = viewKey || W.planKey();
+    viewKey = W.planKey(); // altijd de week waar je nu mee bezig bent (op zondag: de komende week)
     const week = W.ensure(viewKey);
     const items = list();
     if (!selected || !items.some((x) => x.symbol === selected)) selected = (week.pairs.find((p) => p.focus) || items[0] || {}).symbol;
@@ -110,11 +110,6 @@
         <div>
           <h1>Grote ranges</h1>
           <p class="muted small">De dagchart als leidraad voor de week: waar zit de koers in zijn grote range, en bij welke rand wil je deze week iets doen?</p>
-        </div>
-        <div class="row gap wk-nav">
-          <button class="btn small" data-wk="-1" title="Vorige week">‹</button>
-          <strong>${esc(W.label(viewKey))}</strong>
-          <button class="btn small" data-wk="1" title="Volgende week">›</button>
         </div>
       </div>
       ${stop ? `<div class="review-lesson neg wk-banner"><strong>Weekverlies bereikt (${r(res.totalR)}).</strong> Je doel was max. ${g.maxLossR}R. Stop met traden tot zondag.</div>` : full ? `<div class="review-lesson warn wk-banner"><strong>Je ${g.maxTrades} trades voor deze week zijn op.</strong> Geen nieuwe trades meer.</div>` : ""}
@@ -378,12 +373,6 @@
   }
   function bind(root) {
     const $ = (s) => root.querySelector(s);
-    root.querySelectorAll("[data-wk]").forEach((b) =>
-      b.addEventListener("click", () => {
-        viewKey = W.shiftKey(viewKey, +b.dataset.wk);
-        render(root);
-      })
-    );
     root.querySelectorAll("[data-tf]").forEach((b) =>
       b.addEventListener("click", () => {
         tf = b.dataset.tf;
