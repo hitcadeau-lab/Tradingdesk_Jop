@@ -477,6 +477,7 @@
         <h1>${editing ? "Trade bewerken" : "Nieuwe trade"}</h1>
         <a class="btn" href="${editing ? "#/trades/" + editing.id : "#/trades"}">Annuleren</a>
       </div>
+      ${!editing && TD.views.week ? TD.views.week.reminderHTML(t.ticker) : ""}
       <form id="trade-form" class="trade-form" autocomplete="off">
         <section class="panel">
           <h2>Trade Entry Checklist <span id="cl-score" class="badge"></span></h2>

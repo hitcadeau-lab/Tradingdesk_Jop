@@ -17,6 +17,7 @@
     if (section !== "advise" && V.advise) V.advise.teardown();
     if (V.backtest) V.backtest.teardown();
     if (V.trades) V.trades.teardown();
+    if (V.week) V.week.teardown();
     if (section !== "meldingen" && V.meldingen) V.meldingen.teardown();
     document.querySelectorAll("[data-nav]").forEach((l) => l.classList.toggle("active", l.dataset.nav === (section || "markt")));
 
@@ -36,6 +37,8 @@
         return V.advise.render(root, { id: a }, query);
       case "backtest":
         return V.backtest.render(root, {}, query);
+      case "week":
+        return V.week.render(root, {}, query);
       case "meldingen":
         return V.meldingen.render(root, {}, query);
       case "instellingen":
@@ -89,6 +92,7 @@
     paintBell();
   }
   if (TD.tradeAlerts) TD.tradeAlerts.start();
+  if (TD.week) TD.week.start(); // triggers uit je weekplan
   if (TD.paper) TD.paper.start();
   if (TD.notifier) {
     TD.notifier.onChange(paintCount);

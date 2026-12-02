@@ -6,8 +6,8 @@
   let filter = "all";
   let unsub = null;
 
-  const ICON = { tp: "▲", sl: "✕", be: "＝", setup: "◆", fill: "●" };
-  const KIND = { tp: "Take profit", sl: "Stop loss", be: "Break-even", setup: "Setup", fill: "Order" };
+  const ICON = { tp: "▲", sl: "✕", be: "＝", setup: "◆", fill: "●", level: "⚑" };
+  const KIND = { tp: "Take profit", sl: "Stop loss", be: "Break-even", setup: "Setup", fill: "Order", level: "Weekplan-trigger" };
 
   // "Trade sluiten" bij trade-meldingen zolang de trade nog open staat.
   function closeBtn(n) {

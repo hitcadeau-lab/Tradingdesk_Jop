@@ -10,8 +10,11 @@
     "15m": { binance: "15m", yahoo: "15m", yahooRange: "30d", label: "15m", seconds: 900 },
     "1h": { binance: "1h", yahoo: "60m", yahooRange: "60d", label: "1H", seconds: 3600 },
     "4h": { binance: "4h", yahoo: "60m", yahooRange: "200d", label: "4H", seconds: 14400, aggregate: 4 },
+    // Grote ranges (weekvoorbereiding): dag- en weekcandles.
+    "1d": { binance: "1d", yahoo: "1d", yahooRange: "2y", label: "1D", seconds: 86400 },
+    "1w": { binance: "1w", yahoo: "1wk", yahooRange: "10y", label: "1W", seconds: 604800 },
   };
-  const KRAKEN_RES = { "15m": "15m", "1h": "1h", "4h": "4h" };
+  const KRAKEN_RES = { "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d", "1w": "1w" };
   let krakenDownUntil = 0; // na een fout 10 minuten niet opnieuw proberen
   const BINANCE_HOSTS = ["https://data-api.binance.vision", "https://api.binance.com"];
   const cache = new Map();

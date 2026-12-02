@@ -21,6 +21,7 @@ ALLOWED_HOSTS = {
     "futures.kraken.com",
     "query1.finance.yahoo.com",
     "query2.finance.yahoo.com",
+    "nfs.faireconomy.media",  # economische kalender (weekvoorbereiding)
 }
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
 

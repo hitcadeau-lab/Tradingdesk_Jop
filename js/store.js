@@ -459,6 +459,7 @@ window.TD = window.TD || {};
         inbox: load("td.inbox", []),
         alerts: load("td.alerts", null),
         tradeHits: load("td.tradeHits", {}),
+        weeks: load("td.weeks", {}),
       },
       null,
       2
@@ -476,6 +477,7 @@ window.TD = window.TD || {};
     if (Array.isArray(d.inbox)) save("td.inbox", d.inbox);
     if (d.alerts) save("td.alerts", d.alerts);
     if (d.tradeHits) save("td.tradeHits", d.tradeHits);
+    if (d.weeks) save("td.weeks", d.weeks);
     return d.trades.length;
   }
 

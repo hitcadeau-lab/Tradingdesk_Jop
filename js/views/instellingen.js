@@ -221,6 +221,7 @@
           ${chk("kinds.wait", c.kinds.wait, "Setups: wacht op retest")}
           ${chk("kinds.trade", c.kinds.trade, "Mijn trades: TP, SL, break-even")}
           ${chk("kinds.fill", c.kinds.fill, "Papier-orders: gevuld en gesloten")}
+          ${chk("kinds.level", c.kinds.level, "Weekplan: trigger-level geraakt")}
         </div>
         <div><div class="label">Setups op timeframe</div>
           ${chk("tfs.15m", c.tfs["15m"], "15m")}

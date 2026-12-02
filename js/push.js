@@ -9,7 +9,7 @@ window.TD = window.TD || {};
     enabled: false,
     server: "https://ntfy.sh",
     topic: "",
-    kinds: { trigger: true, wait: false, trade: true, fill: true },
+    kinds: { trigger: true, wait: false, trade: true, fill: true, level: true },
     tfs: { "15m": true, "1h": true, "4h": true },
   };
 
@@ -42,6 +42,7 @@ window.TD = window.TD || {};
       return n.status === "trigger" ? c.kinds.trigger : c.kinds.wait;
     }
     if (n.kind === "fill") return c.kinds.fill;
+    if (n.kind === "level") return c.kinds.level; // trigger uit je weekplan
     if (["tp", "sl", "be"].includes(n.kind)) return c.kinds.trade;
     return false;
   }

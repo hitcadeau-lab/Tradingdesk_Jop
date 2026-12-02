@@ -2,3 +2,11 @@
 desktop/node_modules/
 desktop/dist/
 desktop/web/
+
+# Video's (bijv. voor de watch-analyse) horen niet in de repository
+*.mp4
+*.mov
+*.m4v
+*.mkv
+*.webm
+*.avi
