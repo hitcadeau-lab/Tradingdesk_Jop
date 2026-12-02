@@ -81,7 +81,7 @@
       createdAt: Date.now(),
       updatedAt: Date.now(),
       status: "concept",
-      pairs: (prev && prev.pairs && prev.pairs.length ? prev.pairs.map((p) => ({ ...p, h1: null, m15: null, note: "" })) : defaultPairs()),
+      pairs: (prev && prev.pairs && prev.pairs.length ? prev.pairs.map((p) => ({ ...p, h1: null, m15: null, note: "", alerts: {} })) : defaultPairs()),
       events: [],
       eventsFetchedAt: null,
       triggers: [],
@@ -364,19 +364,30 @@
   // Elk level is een zone: de koers hoeft de exacte prijs niet te raken (wicks schieten er
   // vaak net voor of net doorheen). Zone = een deel van de hoogte van die range.
   const ZONE = { htf: 0.05, "1h": 0.04, "15m": 0.04, fib: 0.02 };
+  const EDGE_IN = 0.2; // de rode zone loopt 20% van de range-hoogte de range in
+  const zoneOf = (t) => [t.zoneLo ?? t.price - (+t.zone || 0), t.zoneHi ?? t.price + (+t.zone || 0)];
+  const inZone = (t, p) => {
+    const [lo, hi] = zoneOf(t);
+    return p >= lo && p <= hi;
+  };
   const heightOf = (r) => (r && r.high > r.low ? r.high - r.low : null);
   function suggestTriggers(pair) {
     const out = [];
     const add = (tf, kind, price, lbl, height, active) => {
       if (price === null || price === undefined || !isFinite(price)) return;
       const zone = height ? ZONE[tf] * height : 0;
-      out.push({ id: `${pair.symbol}|${tf}|${kind}`, symbol: pair.symbol, tf, kind, price: +price, zone, label: lbl, active, hitAt: null, armedAt: null });
+      // Grote range: de zone loopt van 5% buiten de rand tot 20% de range in
+      // (dat is ook "bij de range high/low" op de pagina). Anders symmetrisch.
+      let zoneLo = +price - zone, zoneHi = +price + zone;
+      if (tf === "htf" && height && kind === "high") zoneLo = +price - EDGE_IN * height;
+      if (tf === "htf" && height && kind === "low") zoneHi = +price + EDGE_IN * height;
+      out.push({ id: `${pair.symbol}|${tf}|${kind}`, symbol: pair.symbol, tf, kind, price: +price, zone, zoneLo, zoneHi, label: lbl, active, hitAt: null, armedAt: null });
     };
     const H = heightOf(pair.htf);
     if (pair.htf) {
-      add("htf", "high", pair.htf.high, "Grote range high", H, true);
-      add("htf", "mid", mid(pair.htf), "Grote range mid", H, true);
-      add("htf", "low", pair.htf.low, "Grote range low", H, true);
+      add("htf", "high", pair.htf.high, "Grote range high", H, false);
+      add("htf", "mid", mid(pair.htf), "Grote range mid", H, false);
+      add("htf", "low", pair.htf.low, "Grote range low", H, false);
     }
     if (pair.h1) {
       add("1h", "high", pair.h1.high, "1H range high", heightOf(pair.h1), false);
@@ -401,7 +412,7 @@
       const old = (week.triggers || []).find((x) => x.id === t.id);
       if (old) {
         const moved = Math.abs(old.price - t.price) > 1e-9 || Math.abs((old.zone || 0) - t.zone) > 1e-9;
-        keep.push({ ...t, active: old.active, armedAt: moved ? (old.active ? Date.now() : null) : old.armedAt, hitAt: moved ? null : old.hitAt });
+        keep.push({ ...t, active: old.active, armedAt: moved ? (old.active ? Date.now() : null) : old.armedAt, hitAt: moved ? null : old.hitAt, inside: moved ? false : old.inside, checkedAt: moved ? null : old.checkedAt });
       } else keep.push({ ...t, armedAt: t.active ? Date.now() : null });
     }
     week.triggers = keep;
@@ -473,12 +484,29 @@
             continue;
           }
           for (const t of list) {
-            const since = Math.floor((t.armedAt || week.updatedAt || Date.now()) / 1000);
-            const z = +t.zone || 0; // de zone rond het level telt ook als geraakt
-            const hit = candles.find((c) => c.time + 900 > since && c.low <= t.price + z && c.high >= t.price - z);
+            // Alleen nieuwe candles sinds het aanzetten of de vorige controle.
+            const since = Math.floor(Math.max(t.armedAt || 0, t.checkedAt || 0, 0) / 1000) || Math.floor((week.updatedAt || Date.now()) / 1000);
+            const [lo, hi] = zoneOf(t);
+            let hit = null;
+            for (const c of candles) {
+              if (c.time + 900 <= since) continue;
+              const touches = c.low <= hi && c.high >= lo;
+              // Zat de koers al in de zone toen je de alert aanzette? Dan pas melden als hij
+              // de zone eerst verlaat en daarna opnieuw binnenkomt.
+              if (t.inside) {
+                if (!touches) t.inside = false;
+                continue;
+              }
+              if (touches) {
+                hit = c;
+                break;
+              }
+            }
+            const lastC = candles[candles.length - 1];
+            if (lastC) t.checkedAt = Math.max(t.checkedAt || 0, (lastC.time + 900) * 1000 - 1);
+            changed = true;
             if (!hit) continue;
             t.hitAt = hit.time * 1000;
-            changed = true;
             if (TD.inbox) TD.inbox.add(message(week, t, hit));
           }
         }
@@ -507,7 +535,7 @@
       key: `level|${week.key}|${t.id}|${t.price}`,
       kind: "level",
       title: `${sym}: ${t.label} geraakt`,
-      body: `${t.label} op ${TD.util.price(t.price)}${t.zone ? ` (zone ±${TD.util.price(t.zone)})` : ""} · candle van ${when}. ${what}`,
+      body: `${t.label} op ${TD.util.price(t.price)} · de koers komt in de zone ${TD.util.price(zoneOf(t)[0])} – ${TD.util.price(zoneOf(t)[1])} (candle van ${when}). ${what}`,
       link: "#/week",
       symbol: t.symbol,
     };
@@ -523,7 +551,7 @@
     KEY, DEFAULT_RULES,
     keyOf, currentKey, planKey, planMonday, mondayOfKey, shiftKey, label, range,
     allWeeks, get, ensure, save, remove, onChange,
-    detect, bigRange, smallRange, candidates, boxes, rangeStats, impulse, macro, MACRO, position, suggestTriggers, mergeTriggers, mid, ZONE,
+    detect, bigRange, smallRange, candidates, boxes, rangeStats, impulse, macro, MACRO, position, suggestTriggers, mergeTriggers, mid, ZONE, EDGE_IN, zoneOf, inZone,
     fetchEvents, mergeEvents, tradesIn, results,
     check, start,
   };
