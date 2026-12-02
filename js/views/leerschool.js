@@ -23,6 +23,7 @@
     levBasics: "beginner", levMargin: "beginner", levRiskSame: "beginner", levFeeDollar: "beginner",
     levMinNeeded: "medior", levSameMargin: "medior", levMarginLoss: "medior", levRoe: "medior", levDanger: "medior", levFeeR: "medior", levFunding: "medior", levScenario: "medior",
     levMaxSafe: "pro", levLiqStop: "pro",
+    weekPrep: "medior",
   };
   const levelOf = (f) => LEVEL_OF[f.name] || "medior";
 
@@ -34,6 +35,7 @@
     ta: "Technische analyse basis",
     risk: "Risk & R:R",
     leverage: "Leverage & margin",
+    week: "Weekvoorbereiding",
     mindset: "Checklist & mindset",
   };
 
@@ -2033,6 +2035,93 @@
       svg: "",
       options: shuffle(rand, s.o.map(([t, good, why]) => (good ? ok : no)(t, why))),
       lesson: "Leverage vergroot je fouten net zo hard als je winst. Met een vast risico%, een stop en isolated margin houd je het onder controle.",
+    };
+  });
+
+  // ===== Weekvoorbereiding (uit de video's van Range Trading 101) =====
+  T.push(function weekPrep(rand) {
+    const SC = [
+      {
+        q: "Vorige week dumpte BTC 35%. Nu staat hij weer in zijn oude range van de dagchart en maakt hij twee groene dagcandles.",
+        o: [
+          ["Niet FOMO'en: alert zetten op de range-rand en wachten op een reclaim met trigger", true, "Na zo'n dump heeft de markt rust nodig, net als een sprinter na een sprint. Twee herstelcandles zijn geen trend. Zet je alerts, loop weg en trade pas na een trigger."],
+          ["Direct long: hij is al terug in de range", false, "Terug in de range is nog geen trigger. Zonder reclaim en retest anticipeer je, en na een grote dump komt er vaak eerst nog een zijwaartse fase."],
+          ["Short: na een dump gaat het altijd verder omlaag", false, "Shorten na de dump is te laat: het moment voor shorts was vóór de dump, bij de range high. Nu zit je onderaan de beweging."],
+          ["Groot instappen voor de bounce", false, "Groter instappen omdat het 'goedkoop' voelt is FOMO met extra risico."],
+        ],
+      },
+      {
+        q: "Het is zondag. Je begint aan je weekvoorbereiding. <strong>Waar kijk je als eerste naar?</strong>",
+        o: [
+          ["De grote range op de dagchart: waar zit de koers, en welke rand is interessant deze week?", true, "De grote range is de leidraad voor de week. Daarna kies je de kant die je wilt traden en pas daarna zoom je in naar de 1H en 15m voor je triggers."],
+          ["De 15m-chart, voor een snelle trade", false, "Op de 15m zie je ruis. Zonder de grote range weet je niet of je aan de goede kant van de markt zit."],
+          ["Wat anderen in de groep verwachten", false, "Je eigen plan begint bij je eigen chart."],
+          ["De RSI op alle timeframes", false, "RSI is lagging: hij telt pas bij een interessant level in je range."],
+        ],
+      },
+      {
+        q: "Je bekijkt BTC en SOL. De BTC-range is netjes, met deviaties die terugkomen. De SOL-range zit vol grote wicks (swing failures) aan de low.",
+        o: [
+          ["BTC wordt je focus; SOL laat je liggen of je trade alleen een kleinere, nette range", true, "Grote wicks maken een rand onbetrouwbaar en je stop te groot. Liever één goede range dan twee halve: kies de gunstigste."],
+          ["Allebei traden, dubbele kansen", false, "Een slechte range levert geen kansen op, alleen verliezen. Een range die er is, hoef je niet te traden."],
+          ["SOL, want daar beweegt meer", false, "Snelle, wilde beweging is juist minder gunstig: je krijgt minder tijd voor een trigger en grotere stops."],
+          ["Geen van beide, want SOL is slecht", false, "De BTC-range is goed. Eén slechte range zegt niets over de andere."],
+        ],
+      },
+      {
+        q: "Na een grote dump trek je een fib van de top naar de bodem. De koers zit nu tussen 0,236 en 0,382. <strong>Wat zegt dat?</strong>",
+        o: [
+          ["We zitten nog in de downtrend; pas boven 0,382 (en een reclaim van de range) wordt long interessant", true, "Een klein herstel tot onder 0,382 is binnen een downtrend normaal. Pas boven dat level breekt de trend. Zet daar je alert."],
+          ["De trend is omgedraaid, want hij stijgt al", false, "Een herstel onder 0,382 is nog geen trendbreuk: dat is een normale terugval binnen de downtrend."],
+          ["Fib-levels doen er niet toe na een dump", false, "Juist na een grote beweging laten de fib-levels zien hoe ver het herstel is."],
+          ["Short op 0,236", false, "Je zit al ver onder de range en in een herstel. Short pas met een trigger op een level van je range."],
+        ],
+      },
+      {
+        q: "Je zet je triggers op zondag. Op maandag en dinsdag gaat er niets af: de koers blijft rond de mid.",
+        o: [
+          ["Niets doen: geen trade is ook een goede dag", true, "Rond de mid heb je geen edge. Je triggers staan aan de randen; de markt komt naar jou toe, niet andersom."],
+          ["Een trade op de mid nemen om toch iets te doen", false, "Verveling is geen setup. Rond de mid is de kans 50/50 en je R:R slecht."],
+          ["De triggers dichter bij de koers zetten", false, "Je triggers horen bij de structuur van je range, niet bij je geduld."],
+          ["Naar een ander pair zoeken dat wel beweegt", false, "Hoppen tussen pairs zonder plan is FOMO. Blijf bij je weekplan."],
+        ],
+      },
+      {
+        q: "Het is woensdag. Je hebt je max. weekverlies van 3R bereikt. Je ziet een setup die er heel goed uitziet.",
+        o: [
+          ["Niet traden tot zondag, en dan terugkijken", true, "Je weekdoel is er juist voor zulke momenten. Na een reeks verliezen is je oordeel minder scherp. De setup komt terug."],
+          ["Deze ene nog, de setup is A+", false, "Elke trade 'nog één' is hoe een slechte week een slechte maand wordt."],
+          ["Kleiner traden", false, "Je hebt je eigen grens gezet. Kleiner traden is die grens alsnog oprekken."],
+          ["Je weekdoel aanpassen naar 5R", false, "Je doelen achteraf aanpassen maakt ze waardeloos."],
+        ],
+      },
+      {
+        q: "De S&P 500 heeft zijn range nog niet teruggewonnen na een daling. Je wilt een AI-aandeel kopen dat ook nog onder zijn range zit.",
+        o: [
+          ["Wachten tot het aandeel (en liefst de S&P) eerst zijn range terugwint", true, "AI-aandelen bewegen bijna allemaal met de S&P mee. Eerst kracht laten zien: een reclaim van de range. Dan heb je ook duidelijke targets."],
+          ["Nu kopen, het is goedkoop", false, "'Goedkoop' is geen trigger. Onder de range is de trend nog omlaag."],
+          ["Shorten, de S&P is zwak", false, "Een short heb je pas met een trigger bij een level, niet omdat de index zwak is."],
+          ["De S&P doet er niet toe voor één aandeel", false, "Als de hele sector meebeweegt met de index, doet die er juist veel toe."],
+        ],
+      },
+      {
+        q: "Je trigger gaat af: BTC raakt de zone rond de range low van de dagchart. <strong>Wat is je volgende stap?</strong>",
+        o: [
+          ["Inzoomen naar de 1H/15m en wachten op een deviatie + reclaim + retest", true, "De zone is waar je gaat kijken, niet waar je blind koopt. De trigger komt op de lagere timeframe: deviatie, reclaim, retest."],
+          ["Direct een market order long", false, "Instappen alleen omdat de koers bij een level is, is anticiperen. Een range low kan ook breken."],
+          ["De alert uitzetten en verder niets", false, "Je alert gaat juist af om nu te gaan kijken."],
+          ["Short, want hij valt", false, "Bij de range low zoek je longs na een reclaim, of een breakdown met acceptatie. Niet blind short."],
+        ],
+      },
+    ];
+    const s = pick(rand, SC);
+    return {
+      cat: "week",
+      title: "Weekvoorbereiding",
+      prompt: s.q,
+      svg: "",
+      options: shuffle(rand, s.o.map(([t, good, why]) => (good ? ok : no)(t, why))),
+      lesson: "Zondag: de grote range is je leidraad, kies je focus, zet je triggers en je doelen. Door de week wacht je tot de koers bij jouw levels komt. Geen FOMO.",
     };
   });
 

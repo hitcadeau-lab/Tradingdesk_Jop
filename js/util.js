@@ -118,5 +118,19 @@ window.TD = window.TD || {};
     });
   }
 
-  TD.util = { esc, money, pct, num, price, stamp, r, date, shortSym, signClass, nowLocal, download, compressImage };
+  // Candlekleuren: groen/rood of neutraal (wit/grijs), volgens Instellingen → Trading.
+  const neutral = () => !!(TD.store && TD.store.getSettings().candles === "neutral");
+  function candleColors() {
+    return neutral() ? { up: "#e6e8ec", down: "#6b7280", upBorder: "#e6e8ec", downBorder: "#9aa1ad" } : { up: "#26a69a", down: "#ef5350", upBorder: "#26a69a", downBorder: "#ef5350" };
+  }
+  // Opties voor addCandlestickSeries (TradingView Lightweight Charts).
+  function candleSeries() {
+    const c = candleColors();
+    return { upColor: c.up, downColor: c.down, wickUpColor: c.upBorder, wickDownColor: c.downBorder, borderUpColor: c.upBorder, borderDownColor: c.downBorder, borderVisible: neutral() };
+  }
+  // SVG-grafieken (Leerschool) volgen een klasse op <body>.
+  function applyCandleStyle() {
+    if (typeof document !== "undefined" && document.body) document.body.classList.toggle("neutral-candles", neutral());
+  }
+  TD.util = { candleColors, candleSeries, applyCandleStyle, esc, money, pct, num, price, stamp, r, date, shortSym, signClass, nowLocal, download, compressImage };
 })(window.TD);

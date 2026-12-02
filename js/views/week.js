@@ -24,7 +24,7 @@
     ["twoHours", "Maximaal mijn vaste uren per dag achter de charts"],
     ["stopAfter2", "Na 2 verliezen op een dag: stoppen voor die dag"],
   ];
-  const TF_TXT = { htf: "Grote move", "1h": "1H", "15m": "15m" };
+  const TF_TXT = { htf: "Grote move", "1h": "1H", "15m": "15m", fib: "Trend (fib)" };
 
   function teardown() {
     cleanups.forEach((f) => {
@@ -131,7 +131,11 @@
         <div class="kpi"><span>Triggers</span><strong>${active} actief</strong><em>${hits.length} geraakt</em></div>
         <div class="kpi"><span>Nieuws (48 uur)</span><strong>${soon.length || "Geen"}</strong><em>${soon.length ? esc(soon.map((e) => `${dayTime(e.date)} ${e.title}`).slice(0, 2).join(" · ")) : "high-impact"}</em></div>
       </div>
-      <div class="wk-plan-row">${week.pairs.map((p) => `<span class="chip"><strong>${esc(shortSym(p.symbol))}</strong> ${esc(biasOf(p))}</span>`).join("")}</div>
+      <div class="wk-plan-row">${week.pairs
+        .slice()
+        .sort((a, b) => (b.focus ? 1 : 0) - (a.focus ? 1 : 0))
+        .map((p) => `<span class="chip ${p.focus ? "focus" : ""}">${p.focus ? "★ " : ""}<strong>${esc(shortSym(p.symbol))}</strong> ${esc(biasOf(p))}${p.tradeTf ? ` · ${esc(p.tradeTf.toUpperCase())}-range` : ""}</span>`)
+        .join("")}</div>
       ${hits.length ? `<p class="small"><strong>Geraakt:</strong> ${hits.slice(0, 6).map((t) => `${esc(shortSym(t.symbol))} ${esc(t.label)} (${new Date(t.hitAt).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" })})`).join(" · ")}</p>` : ""}
       ${week.goals && week.goals.focus ? `<p class="small"><strong>Waar ik op wacht:</strong> ${esc(week.goals.focus)}</p>` : ""}
     </section>`;
@@ -171,8 +175,26 @@
   function rangesHTML(week) {
     const wl = S.getWatchlist();
     const options = wl.filter((w) => !week.pairs.some((p) => p.symbol === w.symbol));
+    const m = week.macro;
     return `
-      <p class="muted small">Begin bij de grote range op de <strong>dagchart</strong>: waar zit de koers, en aan welke kant wil je deze week traden? De grote range is leading; de 1H- en 15m-ranges gebruik je alleen voor je trigger. De app zoekt de ranges voor je, maar <strong>controleer ze op je eigen chart</strong> en pas ze aan waar nodig.</p>
+      <p class="muted small">Begin bij de grote range op de <strong>dagchart</strong>: waar zit de koers, en aan welke kant wil je deze week traden? De grote range is leading; de 1H- en 15m-ranges gebruik je alleen voor je trigger. De app zoekt de ranges voor je, maar <strong>controleer ze op je eigen chart</strong> en pas ze aan waar nodig. Kies daarna je <strong>focus</strong>: liever één pair goed dan vijf half.</p>
+      <div class="wk-macro">
+        <strong>Markt-context</strong>
+        ${
+          m && m.list
+            ? m.list
+                .map((x) =>
+                  x.error
+                    ? `<span class="muted small">${esc(x.name)}: niet beschikbaar</span>`
+                    : `<span class="chip" title="${esc(x.note)}">${esc(x.name)} <strong>${price(x.last)}</strong> <em class="${x.week >= 0 ? "pos" : "neg"}">${x.week >= 0 ? "+" : ""}${(x.week * 100).toLocaleString("nl-NL", { maximumFractionDigits: 1 })}% week</em>${
+                        x.impulse ? ` · ${x.impulse.recovered ? "hersteld boven" : "nog onder"} fib 0,382 van de ${x.impulse.dump ? "dump" : "pomp"}` : ""
+                      }</span>`
+                )
+                .join("")
+            : `<span class="muted small">S&P 500 en de dollar-index (DXY): de risk-on/risk-off-stemming voor crypto en AI-aandelen.</span>`
+        }
+        <button class="btn small" id="wk-macro">${m ? "Vernieuwen" : "Ophalen"}</button>
+      </div>
       <div class="row gap wk-tools">
         <button class="btn primary" id="wk-detect" ${busy ? "disabled" : ""}>${busy ? "Bezig met zoeken…" : "Ranges zoeken voor alle pairs"}</button>
         ${options.length ? `<select id="wk-add"><option value="">+ Pair toevoegen</option>${options.map((w) => `<option value="${esc(w.symbol)}">${esc(shortSym(w.symbol))}</option>`).join("")}</select>` : ""}
@@ -186,7 +208,7 @@
     const tv = TD.markets ? TD.markets.tvSymbol(p.symbol) : null;
     return `<div class="wk-pair" data-pair="${i}">
       <div class="row gap between">
-        <h3>${esc(shortSym(p.symbol))} ${isNum(p.last) ? `<span class="muted small">koers ${price(p.last)}</span>` : ""}</h3>
+        <h3><button class="wk-star ${p.focus ? "on" : ""}" data-focus="${i}" title="${p.focus ? "Focus-pair van deze week" : "Maak dit je focus-pair"}" aria-label="Focus">${p.focus ? "★" : "☆"}</button> ${esc(shortSym(p.symbol))} ${isNum(p.last) ? `<span class="muted small">koers ${price(p.last)}</span>` : ""}</h3>
         <div class="row gap">
           ${tv ? `<a class="btn small" target="_blank" rel="noopener" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tv)}" title="Open in TradingView om de range te checken en alerts te zetten">TradingView ↗</a>` : ""}
           <a class="btn small" href="#/markt/${encodeURIComponent(p.symbol)}">Markt</a>
@@ -206,12 +228,43 @@
             <div class="span3 lvl-head"><strong>15m-range</strong> <span class="muted small">(voor je entry)</span></div>
             ${lvl("m15", "high", "High")}<span></span>${lvl("m15", "low", "Low")}
           </div>
+          ${
+            (p.options || []).length > 1
+              ? `<div class="wk-opts"><span class="muted small">Andere ranges op de dagchart:</span> ${p.options
+                  .map((o, k) => {
+                    const cur = p.htf && Math.abs(p.htf.high - o.high) < 1e-9 && Math.abs(p.htf.low - o.low) < 1e-9;
+                    return `<button class="chip small ${cur ? "active" : ""}" data-opt="${i}|${k}" title="${o.dist ? "Koers zit buiten deze range" : "Koers zit in deze range"}">${price(o.low)} – ${price(o.high)}</button>`;
+                  })
+                  .join("")}</div>`
+              : ""
+          }
           ${pos ? `<div class="wk-pos"><div class="wk-pos-bar"><span style="left:${Math.max(0, Math.min(100, pos.pct * 100))}%"></span></div><p class="small"><strong>${esc(pos.zone)}</strong> (${Math.round(pos.pct * 100)}% van low naar high). ${esc(pos.advice)}</p></div>` : ""}
+          ${impulseHTML(p)}
+          <div id="wk-stats-${i}"></div>
+          <label class="block">Ik trade deze week op de range van<select data-tradetf="${i}">${[["", "Kies…"], ["4h", "4H"], ["1h", "1H"], ["15m", "15m"]].map(([k, l]) => `<option value="${k}" ${p.tradeTf === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+          <p class="muted small">De range die je trade, is leidend: zit je in de 1H-range, dan negeer je de 4H-levels daarbinnen. Kies de gunstigste, niet allemaal tegelijk.</p>
           <label class="block">Mijn plan voor deze week<select data-bias="${i}">${BIAS.map(([k, l]) => `<option value="${k}" ${p.bias === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
           <label class="block">Notitie<textarea rows="2" data-note="${i}" placeholder="Bijv. weekly open, een oude range high die als support kan werken, of een CME-gap">${esc(p.note || "")}</textarea></label>
         </div>
       </div>
     </div>`;
+  }
+
+  // De laatste grote beweging: na een grote dump niet FOMO'en, de trend is pas om boven fib 0,382.
+  function impulseHTML(p) {
+    const imp = p.impulse;
+    if (!imp) return "";
+    const pctTxt = (v) => `${v >= 0 ? "+" : ""}${(v * 100).toLocaleString("nl-NL", { maximumFractionDigits: 1 })}%`;
+    const lv = imp.levels.map((l) => `${String(l.f).replace(".", ",")}: ${price(l.price)}`).join(" · ");
+    const fresh = imp.barsSince <= 10;
+    const txt = imp.dump
+      ? imp.recovered
+        ? `De koers is terug boven fib 0,382 (${price(imp.key)}): de downtrend is gebroken. De range is weer de leidraad.`
+        : `De koers zit nog onder fib 0,382 (${price(imp.key)}): nog steeds een downtrend. Pas boven dat level (op de dagchart) wordt long weer interessant.${fresh ? " De dump is vers: niet FOMO'en. Een sprinter heeft eerst rust nodig, dus verwacht eerst zijwaarts en wacht op een reclaim van de range." : ""}`
+      : imp.recovered
+        ? `De koers is onder fib 0,382 (${price(imp.key)}) gezakt: de uptrend is gebroken. De range is weer de leidraad.`
+        : `De koers zit nog boven fib 0,382 (${price(imp.key)}): de uptrend is intact. Shorts pas als hij daaronder sluit.${fresh ? " De pomp is vers: niet FOMO'en in longs, wacht op een terugval en een trigger." : ""}`;
+    return `<div class="wk-imp ${imp.dump ? "dump" : "pump"}"><p class="small"><strong>Laatste grote beweging:</strong> ${imp.dump ? "dump" : "pomp"} van ${price(imp.from)} naar ${price(imp.to)} (${pctTxt(imp.move)}), ${imp.barsSince} dag${imp.barsSince === 1 ? "" : "en"} geleden. ${esc(txt)}</p><p class="muted small">Fib-terugval: ${lv}</p></div>`;
   }
 
   // ---------- 3. Nieuws ----------
@@ -277,7 +330,7 @@
               return `<tr class="${t.active ? "" : "muted"}">
                 <td><label class="chk"><input type="checkbox" data-trig="${esc(t.id)}" ${t.active ? "checked" : ""}></label></td>
                 <td>${esc(TF_TXT[t.tf] || t.tf)}</td><td>${esc(t.label)}</td>
-                <td class="num">${price(t.price)}</td>
+                <td class="num">${price(t.price)}${t.zone ? `<br><span class="muted small">zone ±${price(t.zone)}</span>` : ""}</td>
                 <td class="num ${dist === null ? "" : dist > 0 ? "pos" : "neg"}">${dist === null ? "—" : `${dist > 0 ? "+" : ""}${(dist * 100).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`}</td>
                 <td>${t.hitAt ? `<span class="badge pos">Geraakt ${new Date(t.hitAt).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" })}</span> <button class="link small" data-rearm="${esc(t.id)}">opnieuw</button>` : t.active ? `<span class="badge">Wacht</span>` : ""}</td>
               </tr>`;
@@ -286,7 +339,7 @@
       })
       .join("");
     return `
-      <p class="muted small">Een trigger is een alert: raakt de koers het level, dan krijg je een melding (bij de bel en, als je ntfy aan hebt, op je telefoon). <strong>Dan pas</strong> ga je kijken: komt er een deviatie + reclaim of een breakout met acceptatie op de 1H/15m? Zo hoef je niet de hele dag naar de charts te kijken. Standaard staan de grote moves aan; zet 1H en 15m aan voor de pairs waar de koers dichtbij komt.</p>
+      <p class="muted small">Een trigger is een alert: komt de koers in de <strong>zone</strong> rond het level (wicks schieten er vaak net voor of net doorheen), dan krijg je een melding (bij de bel en, als je ntfy aan hebt, op je telefoon). <strong>Dan pas</strong> ga je kijken: komt er een deviatie + reclaim of een breakout met acceptatie op de 1H/15m? Zo hoef je niet de hele dag naar de charts te kijken. Standaard staan de grote moves aan; zet 1H en 15m aan voor de pairs waar de koers dichtbij komt.</p>
       <div class="table-wrap"><table class="table wk-trig"><thead><tr><th>Aan</th><th>Soort</th><th>Level</th><th class="num">Prijs</th><th class="num">Afstand</th><th>Status</th></tr></thead>${rows}</table></div>
       <div class="row gap wk-tools">
         <button class="btn small" id="tr-all-on">Alles aan</button>
@@ -346,19 +399,67 @@
         timeScale: { borderColor: "#262a33" },
         localization: { locale: "nl-NL" },
       });
-      const s = chart.addCandlestickSeries({ upColor: "#26a69a", downColor: "#ef5350", wickUpColor: "#26a69a", wickDownColor: "#ef5350", borderVisible: false });
+      const s = chart.addCandlestickSeries(TD.util.candleSeries());
       s.setData(candles.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
       const line = (v, color, title, style, width = 2) => isNum(v) && s.createPriceLine({ price: +v, color, lineWidth: width, lineStyle: style, axisLabelVisible: true, title });
       line(p.htf.high, "#ef5350", "Range high", LC.LineStyle.Solid);
       line(W.mid(p.htf), "#f5a623", "Mid", LC.LineStyle.Dashed);
       line(p.htf.low, "#26a69a", "Range low", LC.LineStyle.Solid);
+      // De zones rond de randen (waar je trigger afgaat), als dunne lijnen zonder label.
+      const z = W.ZONE.htf * (p.htf.high - p.htf.low);
+      const edge = (v, color) => isNum(v) && s.createPriceLine({ price: +v, color, lineWidth: 1, lineStyle: LC.LineStyle.SparseDotted, axisLabelVisible: false, title: "" });
+      edge(p.htf.high + z, "rgba(239,83,80,.55)");
+      edge(p.htf.high - z, "rgba(239,83,80,.55)");
+      edge(p.htf.low + z, "rgba(38,166,154,.55)");
+      edge(p.htf.low - z, "rgba(38,166,154,.55)");
+      if (p.impulse) line(p.impulse.key, "#82a8ff", "Fib 0,382", LC.LineStyle.Dashed, 1);
       if (p.h1) {
         line(p.h1.high, "#b0b6c2", "1H high", LC.LineStyle.Dotted, 1);
         line(p.h1.low, "#b0b6c2", "1H low", LC.LineStyle.Dotted, 1);
       }
       chart.timeScale().fitContent();
       cleanups.push(() => chart.remove());
+      const st = root.querySelector(`#wk-stats-${i}`);
+      if (st) {
+        // Voor de analyse alle dagcandles sinds het begin van de range.
+        let all = candles;
+        try {
+          all = await TD.marketData.candles(p.symbol, "1d", 300);
+        } catch {
+          /* dan de 200 van de grafiek */
+        }
+        st.innerHTML = statsHTML(W.rangeStats(all, p.htf));
+      }
     }
+  }
+
+  // Range-analyse in gewone taal (Range Trading 101: haal alle informatie uit een range).
+  function statsHTML(s) {
+    if (!s) return "";
+    const pct = (v) => Math.round(v * 100);
+    const big = Math.max(s.lower, s.upper);
+    const side = s.lower >= s.upper ? "onderste" : "bovenste";
+    const other = side === "onderste" ? "bovenste" : "onderste";
+    const notes = [];
+    notes.push(
+      big >= 0.7
+        ? `${pct(s.lower)}/${pct(s.upper)}: de koers zit vooral in de ${side} helft. Die kant gaat traag; door de ${other} helft gaat hij meestal snel. Reken daar op snelle TP's en minder triggers.`
+        : `${pct(s.lower)}/${pct(s.upper)}: de koers verdeelt zijn tijd redelijk over beide helften.`
+    );
+    for (const [k, nm] of [["high", "high"], ["low", "low"]]) {
+      const e = s.edge[k];
+      if (!e.dev && !e.sfp) continue;
+      notes.push(
+        `Range ${nm}: ${e.dev} deviatie${e.dev === 1 ? "" : "s"}, ${e.sfp} swing failure${e.sfp === 1 ? "" : "s"}${e.bigSfp ? `, waarvan ${e.bigSfp} met een grote wick (die rand is lastiger: je stop wordt groot)` : ""}.${e.dev > e.sfp ? " Meer deviaties dan swing failures: goed tradebaar." : ""}`
+      );
+    }
+    if (s.avgLeg !== null)
+      notes.push(
+        s.avgLeg <= 3
+          ? `Van rand naar rand gaat het snel (gemiddeld ${s.avgLeg.toLocaleString("nl-NL", { maximumFractionDigits: 1 })} dagen): minder gunstig, je krijgt weinig tijd voor een trigger.`
+          : `Van rand naar rand duurt gemiddeld ${s.avgLeg.toLocaleString("nl-NL", { maximumFractionDigits: 1 })} dagen: rustige prijsontwikkeling, dat traden we liever.`
+      );
+    return `<div class="wk-stats"><strong class="small">Range-analyse</strong><ul class="small">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>`;
   }
 
   // ---------- Acties ----------
@@ -386,6 +487,8 @@
           if (d.htf) q.htf = d.htf;
           q.h1 = d.h1 || q.h1 || null;
           q.m15 = d.m15 || q.m15 || null;
+          q.options = d.options || [];
+          q.impulse = d.impulse || null;
           W.mergeTriggers(w, q);
         });
       } catch (e) {
@@ -459,6 +562,44 @@
         render(root);
       })
     );
+    root.querySelectorAll("[data-opt]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const [i, k] = b.dataset.opt.split("|").map(Number);
+        update((w) => {
+          const p = w.pairs[i];
+          const o = p && (p.options || [])[k];
+          if (!o) return;
+          p.htf = { ...o };
+          W.mergeTriggers(w, p);
+        });
+        render(root);
+      })
+    );
+    root.querySelectorAll("[data-tradetf]").forEach((sel) =>
+      sel.addEventListener("change", () =>
+        update((w) => {
+          if (w.pairs[+sel.dataset.tradetf]) w.pairs[+sel.dataset.tradetf].tradeTf = sel.value;
+        })
+      )
+    );
+    root.querySelectorAll("[data-focus]").forEach((b) =>
+      b.addEventListener("click", () => {
+        update((w) => {
+          const p = w.pairs[+b.dataset.focus];
+          if (p) p.focus = !p.focus;
+        });
+        render(root);
+      })
+    );
+    $("#wk-macro") &&
+      $("#wk-macro").addEventListener("click", async () => {
+        const btn = $("#wk-macro");
+        btn.disabled = true;
+        btn.textContent = "Ophalen…";
+        const list = await W.macro();
+        update((w) => (w.macro = { at: Date.now(), list }));
+        render(root);
+      });
     root.querySelectorAll("[data-bias]").forEach((sel) =>
       sel.addEventListener("change", () => {
         update((w) => {

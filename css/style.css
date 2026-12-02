@@ -579,3 +579,22 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent); cur
 .goal-bar span.neg { background: var(--neg); }
 .wk-remind { margin-bottom: 12px; }
 .wk-foot { text-align: right; }
+.wk-macro { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); margin: 8px 0; }
+.wk-macro .chip { cursor: default; color: var(--text); font-size: 12px; }
+.wk-macro em { font-style: normal; }
+.wk-opts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.chip.small { padding: 3px 10px; font-size: 12px; }
+.wk-star { background: none; border: 0; padding: 0 2px; font-size: 18px; color: var(--muted); cursor: pointer; line-height: 1; }
+.wk-star.on { color: var(--warn); }
+.wk-imp { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); border-left: 3px solid var(--accent); }
+.wk-imp.dump { border-left-color: var(--neg); }
+.wk-imp.pump { border-left-color: var(--pos); }
+.wk-imp p { margin: 2px 0; }
+.wk-now .chip.focus { border-color: var(--warn); }
+/* Neutrale candles (Instellingen → Trading): wit omhoog, grijs omlaag */
+body.neutral-candles .cc-up { fill: #e6e8ec; }
+body.neutral-candles .cc-down { fill: #6b7280; }
+body.neutral-candles .cc-up-w { stroke: #e6e8ec; }
+body.neutral-candles .cc-down-w { stroke: #9aa1ad; }
+.wk-stats { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); }
+.wk-stats ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }

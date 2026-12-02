@@ -86,6 +86,7 @@
   if (TD.markets) TD.markets.migrate(); // eenmalig: alles naar Kraken
   // Stop-buffer voorbij de lont (reclaims) uit Instellingen → Trading, voor Notifier, Advise en Backtest.
   if (TD.rangeEngine) TD.rangeEngine.DEFAULTS.stopBuffer = +TD.store.getSettings().stopBuffer;
+  if (TD.util.applyCandleStyle) TD.util.applyCandleStyle();
   route();
   if (TD.inbox) {
     TD.inbox.onChange(paintBell);

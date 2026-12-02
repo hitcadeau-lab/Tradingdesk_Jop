@@ -241,6 +241,22 @@
         allow_symbol_change: false,
         withdateranges: true,
         studies: ["Volume@tv-basicstudies"],
+        // Neutrale candles (wit/grijs) als je dat in Instellingen hebt gekozen.
+        ...(S.getSettings().candles === "neutral"
+          ? (() => {
+              const c = TD.util.candleColors();
+              return {
+                overrides: {
+                  "mainSeriesProperties.candleStyle.upColor": c.up,
+                  "mainSeriesProperties.candleStyle.downColor": c.down,
+                  "mainSeriesProperties.candleStyle.borderUpColor": c.upBorder,
+                  "mainSeriesProperties.candleStyle.borderDownColor": c.downBorder,
+                  "mainSeriesProperties.candleStyle.wickUpColor": c.upBorder,
+                  "mainSeriesProperties.candleStyle.wickDownColor": c.downBorder,
+                },
+              };
+            })()
+          : {}),
       });
     }
     ta.innerHTML = "";

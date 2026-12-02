@@ -266,7 +266,7 @@
       timeScale: { borderColor: "#262a33", timeVisible: true },
       localization: { locale: "nl-NL" },
     });
-    const series = chart.addCandlestickSeries({ upColor: "#26a69a", downColor: "#ef5350", wickUpColor: "#26a69a", wickDownColor: "#ef5350", borderVisible: false });
+    const series = chart.addCandlestickSeries(TD.util.candleSeries());
     const data = t.snapshot.candles.map(([time, open, high, low, close]) => ({ time, open, high, low, close }));
     series.setData(data);
     const line = (price, color, title, style) => price !== null && price !== undefined && price !== "" && series.createPriceLine({ price: +price, color, lineWidth: style ? 1 : 2, lineStyle: style ?? LC.LineStyle.Solid, axisLabelVisible: true, title });
@@ -339,7 +339,7 @@
           timeScale: { borderColor: "#262a33", timeVisible: true },
           localization: { locale: "nl-NL" },
         });
-        series = chart.addCandlestickSeries({ upColor: "#26a69a", downColor: "#ef5350", wickUpColor: "#26a69a", wickDownColor: "#ef5350", borderVisible: false });
+        series = chart.addCandlestickSeries(TD.util.candleSeries());
         const data = candles.slice(-200).map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close }));
         series.setData(data);
         lines = [];
@@ -1009,7 +1009,7 @@
       timeScale: { borderColor: "#262a33", timeVisible: true },
       localization: { locale: "nl-NL" },
     });
-    const series = chart.addCandlestickSeries({ upColor: "#26a69a", downColor: "#ef5350", wickUpColor: "#26a69a", wickDownColor: "#ef5350", borderVisible: false });
+    const series = chart.addCandlestickSeries(TD.util.candleSeries());
     const data = cs.candles.map(([time, open, high, low, close]) => ({ time, open, high, low, close }));
     series.setData(data);
     const pl = t.plan || t;

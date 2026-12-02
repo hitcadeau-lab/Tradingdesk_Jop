@@ -126,10 +126,47 @@
 
   // ---------- Ranges zoeken ----------
   const mid = (r) => (r ? (r.high + r.low) / 2 : null);
-  // Grote range (dag- of weekcandles): de meest recente range waar de koers nu in zit.
-  // Lukt dat niet, dan de uitersten van de laatste weken.
+  // Zijwaartse blokken op de dagchart, zoals een trader ze tekent: periodes van minstens
+  // `minLen` candles waarin de closes binnen een band van `m` × de gewone dagbeweging (ATR)
+  // blijven. De randen liggen op de uiterste closes (de wicks erbuiten zijn deviaties).
+  function boxes(candles, { m = 4.5, minLen = 15 } = {}) {
+    const n = candles.length;
+    if (n < minLen + 15) return [];
+    const trs = [];
+    for (let i = 1; i < n; i++) {
+      const c = candles[i], p = candles[i - 1];
+      trs.push(Math.max(c.high - c.low, Math.abs(c.high - p.close), Math.abs(c.low - p.close)));
+    }
+    const recent = trs.slice(-120).sort((a, b) => a - b);
+    const A = recent[Math.floor(recent.length / 2)];
+    const out = [];
+    let s = 0;
+    while (s < n - minLen) {
+      let lo = Infinity, hi = -Infinity, e = s;
+      while (e < n) {
+        const L = Math.min(lo, candles[e].close), H = Math.max(hi, candles[e].close);
+        if (H - L > m * A) break;
+        lo = L;
+        hi = H;
+        e++;
+      }
+      if (e - s >= minLen && hi > lo) {
+        out.push({ low: lo, high: hi, from: candles[s].time, to: candles[e - 1].time, bars: e - s });
+        s = e;
+      } else s++;
+    }
+    return out;
+  }
+
+  // Grote range (dag- of weekcandles). Voorkeur: het langste zijwaartse blok waar de koers
+  // nu in zit (de "oude range" die weer leidend is). Anders de range van de range-engine,
+  // en anders de uitersten van de laatste weken.
   function bigRange(candles, tf, weeksBack = 8) {
     const last = candles[candles.length - 1].close;
+    const inBox = boxes(candles)
+      .filter((b) => last >= b.low - 0.1 * (b.high - b.low) && last <= b.high + 0.1 * (b.high - b.low))
+      .sort((a, b) => b.bars - a.bars || b.to - a.to)[0];
+    if (inBox) return { tf, high: inBox.high, low: inBox.low, from: inBox.from, source: `zijwaarts blok van ${inBox.bars} dagen` };
     let ranges = [];
     try {
       ranges = TD.rangeEngine.findRanges(candles, { minDevelopBars: tf === "1w" ? 4 : 8 });
@@ -155,12 +192,131 @@
     }
     return null;
   }
+  // Andere ranges op de dagchart (oude ranges werken later als support/resistance).
+  // Meest relevant eerst: de range waar de koers in zit, daarna de dichtstbijzijnde.
+  function candidates(candles, max = 4) {
+    const last = candles[candles.length - 1].close;
+    let ranges = [];
+    try {
+      ranges = TD.rangeEngine.findRanges(candles, { minDevelopBars: 8 });
+    } catch {
+      return [];
+    }
+    const out = [];
+    const add = (r) => {
+      // Bijna dezelfde range (randen binnen 3%) maar één keer tonen.
+      if (out.some((x) => Math.abs(x.high - r.high) / r.high < 0.03 && Math.abs(x.low - r.low) / r.low < 0.03)) return;
+      const h = r.high - r.low;
+      const dist = last > r.high ? (last - r.high) / h : last < r.low ? (r.low - last) / h : 0;
+      if (dist > 1.5) return;
+      out.push({ ...r, dist });
+    };
+    // Zijwaartse blokken (de ranges zoals je ze zelf tekent), daarna die van de range-engine.
+    for (const b of boxes(candles)) add({ tf: "1d", high: b.high, low: b.low, from: b.from, source: `zijwaarts blok van ${b.bars} dagen` });
+    for (const r of ranges) add({ tf: "1d", high: r.high, low: r.low, from: r.startTime, source: "engine", kind: r.kind });
+    return out.sort((a, b) => a.dist - b.dist || b.from - a.from).slice(0, max);
+  }
+
+  // De laatste grote beweging (dump of pomp) op de dagchart, met fib-niveaus van de terugval.
+  // Na een grote dump blijft de trend omlaag zolang de koers niet boven 0,382 terug is
+  // (en andersom na een grote pomp). Een sprinter heeft eerst rust nodig.
+  const FIBS = [0.236, 0.382, 0.5, 0.618, 0.65];
+  function impulse(candles, lookback = 90, minMove = 0.15) {
+    const w = candles.slice(-lookback);
+    if (w.length < 20) return null;
+    let hi = 0, lo = 0;
+    w.forEach((c, i) => {
+      if (c.high > w[hi].high) hi = i;
+      if (c.low < w[lo].low) lo = i;
+    });
+    const H = w[hi].high, L = w[lo].low;
+    const dump = hi < lo; // eerst de top, daarna de bodem
+    const move = dump ? (L - H) / H : (H - L) / L;
+    if (Math.abs(move) < minMove) return null;
+    const last = candles[candles.length - 1].close;
+    const lvl = (f) => (dump ? L + f * (H - L) : H - f * (H - L));
+    const levels = FIBS.map((f) => ({ f, price: lvl(f) }));
+    const key = lvl(0.382);
+    const recovered = dump ? last > key : last < key;
+    const barsSince = w.length - 1 - (dump ? lo : hi);
+    return { dump, from: dump ? H : L, to: dump ? L : H, fromTime: w[dump ? hi : lo].time, toTime: w[dump ? lo : hi].time, move, levels, key, recovered, barsSince };
+  }
+
+  // Range-analyse zoals in Range Trading 101: hoeveel tijd zit de koers aan welke kant
+  // (bijv. 85/15), hoeveel deviaties (close buiten, daarna terug binnen) en swing failures
+  // (alleen een wick buiten) per rand, en hoe snel gaat de koers van rand naar rand?
+  function rangeStats(candles, r) {
+    if (!r || !(r.high > r.low)) return null;
+    const h = r.high - r.low, m = (r.high + r.low) / 2;
+    const w = candles.filter((c) => !r.from || c.time >= r.from);
+    if (w.length < 10) return null;
+    // Verdeling: alleen de closes binnen de range (tijd ver buiten de range telt niet mee).
+    const inside = w.filter((c) => c.close >= r.low && c.close <= r.high);
+    if (inside.length < 8) return null;
+    const lower = inside.filter((c) => c.close < m).length / inside.length;
+    const edge = { high: { dev: 0, sfp: 0, bigSfp: 0 }, low: { dev: 0, sfp: 0, bigSfp: 0 } };
+    for (let i = 0; i < w.length; i++) {
+      const c = w[i];
+      for (const side of ["high", "low"]) {
+        const up = side === "high";
+        const outClose = up ? c.close > r.high : c.close < r.low;
+        const outWick = up ? c.high > r.high : c.low < r.low;
+        const prevOut = i > 0 && (up ? w[i - 1].close > r.high : w[i - 1].close < r.low);
+        if (outClose && !prevOut) {
+          // Deviatie: binnen 5 candles weer een close binnen de range.
+          const back = w.slice(i + 1, i + 6).some((x) => x.close <= r.high && x.close >= r.low);
+          if (back) edge[side].dev++;
+        } else if (!outClose && outWick) {
+          edge[side].sfp++;
+          const depth = (up ? c.high - r.high : r.low - c.low) / h;
+          if (depth > 0.15) edge[side].bigSfp++; // grote wick: die rand wordt lastig tradebaar
+        }
+      }
+    }
+    // Snelheid: gemiddeld aantal candles van de ene rand (buitenste 20%) naar de andere.
+    const zone = (c) => (c.close >= r.high - 0.2 * h ? "H" : c.close <= r.low + 0.2 * h ? "L" : null);
+    let last = null, lastI = 0;
+    const legs = [];
+    w.forEach((c, i) => {
+      const z = zone(c);
+      if (!z) return;
+      if (last && z !== last) legs.push(i - lastI);
+      if (z !== last) {
+        last = z;
+        lastI = i;
+      } else lastI = i;
+    });
+    const avgLeg = legs.length ? legs.reduce((a, b) => a + b, 0) / legs.length : null;
+    return { bars: inside.length, lower, upper: 1 - lower, edge, legs: legs.length, avgLeg };
+  }
+
+  // Macro-context: S&P 500-futures en de dollar-index (via Yahoo; Mac-app en preview).
+  const MACRO = [
+    { symbol: "ES=F", name: "S&P 500 (futures)", note: "Crypto en AI-aandelen bewegen vaak mee met de S&P." },
+    { symbol: "DX-Y.NYB", name: "Dollar-index (DXY)", note: "Een sterke dollar drukt vaak op crypto en aandelen." },
+  ];
+  async function macro() {
+    const out = [];
+    for (const m of MACRO) {
+      try {
+        const c = await TD.marketData.candles(m.symbol, "1d", 120);
+        const last = c[c.length - 1].close, wk = c[Math.max(0, c.length - 6)].close;
+        out.push({ ...m, last, week: (last - wk) / wk, impulse: impulse(c, 90, 0.06) });
+      } catch (e) {
+        out.push({ ...m, error: String(e.message || e) });
+      }
+    }
+    return out;
+  }
+
   async function detect(symbol) {
     const D = TD.marketData;
     const out = { symbol, at: Date.now() };
     const [d1, h1, m15] = await Promise.allSettled([D.candles(symbol, "1d", 300, { fresh: true }), D.candles(symbol, "1h", 300, { fresh: true }), D.candles(symbol, "15m", 300, { fresh: true })]);
     if (d1.status === "fulfilled" && d1.value.length > 40) {
       out.htf = bigRange(d1.value, "1d");
+      out.options = candidates(d1.value);
+      out.impulse = impulse(d1.value);
       out.last = d1.value[d1.value.length - 1].close;
     } else out.error = d1.reason ? String(d1.reason.message || d1.reason) : "Geen dagcandles.";
     if (h1.status === "fulfilled" && h1.value.length > 40) {
@@ -205,24 +361,35 @@
   }
 
   // Voorgestelde triggers uit de ranges van een pair.
+  // Elk level is een zone: de koers hoeft de exacte prijs niet te raken (wicks schieten er
+  // vaak net voor of net doorheen). Zone = een deel van de hoogte van die range.
+  const ZONE = { htf: 0.05, "1h": 0.04, "15m": 0.04, fib: 0.02 };
+  const heightOf = (r) => (r && r.high > r.low ? r.high - r.low : null);
   function suggestTriggers(pair) {
     const out = [];
-    const add = (tf, kind, price, lbl) => {
+    const add = (tf, kind, price, lbl, height, active) => {
       if (price === null || price === undefined || !isFinite(price)) return;
-      out.push({ id: `${pair.symbol}|${tf}|${kind}`, symbol: pair.symbol, tf, kind, price: +price, label: lbl, active: tf === "htf", hitAt: null, armedAt: null });
+      const zone = height ? ZONE[tf] * height : 0;
+      out.push({ id: `${pair.symbol}|${tf}|${kind}`, symbol: pair.symbol, tf, kind, price: +price, zone, label: lbl, active, hitAt: null, armedAt: null });
     };
+    const H = heightOf(pair.htf);
     if (pair.htf) {
-      add("htf", "high", pair.htf.high, "Grote range high");
-      add("htf", "mid", mid(pair.htf), "Grote range mid");
-      add("htf", "low", pair.htf.low, "Grote range low");
+      add("htf", "high", pair.htf.high, "Grote range high", H, true);
+      add("htf", "mid", mid(pair.htf), "Grote range mid", H, true);
+      add("htf", "low", pair.htf.low, "Grote range low", H, true);
     }
     if (pair.h1) {
-      add("1h", "high", pair.h1.high, "1H range high");
-      add("1h", "low", pair.h1.low, "1H range low");
+      add("1h", "high", pair.h1.high, "1H range high", heightOf(pair.h1), false);
+      add("1h", "low", pair.h1.low, "1H range low", heightOf(pair.h1), false);
     }
     if (pair.m15) {
-      add("15m", "high", pair.m15.high, "15m range high");
-      add("15m", "low", pair.m15.low, "15m range low");
+      add("15m", "high", pair.m15.high, "15m range high", heightOf(pair.m15), false);
+      add("15m", "low", pair.m15.low, "15m range low", heightOf(pair.m15), false);
+    }
+    // Fib 0,382 van de laatste grote beweging: daarboven (na een dump) is de downtrend voorbij.
+    if (pair.impulse && pair.impulse.key) {
+      const imp = pair.impulse;
+      add("fib", "key", imp.key, `Fib 0,382 van de ${imp.dump ? "dump" : "pomp"} (trend-omslag)`, Math.abs(imp.from - imp.to), false);
     }
     return out;
   }
@@ -233,7 +400,7 @@
     for (const t of fresh) {
       const old = (week.triggers || []).find((x) => x.id === t.id);
       if (old) {
-        const moved = Math.abs(old.price - t.price) > 1e-9;
+        const moved = Math.abs(old.price - t.price) > 1e-9 || Math.abs((old.zone || 0) - t.zone) > 1e-9;
         keep.push({ ...t, active: old.active, armedAt: moved ? (old.active ? Date.now() : null) : old.armedAt, hitAt: moved ? null : old.hitAt });
       } else keep.push({ ...t, armedAt: t.active ? Date.now() : null });
     }
@@ -307,7 +474,8 @@
           }
           for (const t of list) {
             const since = Math.floor((t.armedAt || week.updatedAt || Date.now()) / 1000);
-            const hit = candles.find((c) => c.time + 900 > since && c.low <= t.price && c.high >= t.price);
+            const z = +t.zone || 0; // de zone rond het level telt ook als geraakt
+            const hit = candles.find((c) => c.time + 900 > since && c.low <= t.price + z && c.high >= t.price - z);
             if (!hit) continue;
             t.hitAt = hit.time * 1000;
             changed = true;
@@ -328,7 +496,9 @@
     const sym = TD.util.shortSym(t.symbol);
     const when = new Date(c.time * 1000).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" });
     const what =
-      t.tf === "htf"
+      t.tf === "fib"
+        ? "De koers is terug bij de trendgrens van de laatste grote beweging. Sluit de dag erboven (na een dump), dan is de downtrend voorbij en wordt de range weer de leidraad."
+        : t.tf === "htf"
         ? "Een level uit je grote range: kijk op de 1H en 15m of er een deviatie + reclaim of een breakout met acceptatie komt. Niet direct instappen."
         : t.tf === "1h"
           ? "Kijk op de 15m of er een deviatie + reclaim of een retest komt. Pas met een trigger instappen."
@@ -337,7 +507,7 @@
       key: `level|${week.key}|${t.id}|${t.price}`,
       kind: "level",
       title: `${sym}: ${t.label} geraakt`,
-      body: `${t.label} op ${TD.util.price(t.price)} · candle van ${when}. ${what}`,
+      body: `${t.label} op ${TD.util.price(t.price)}${t.zone ? ` (zone ±${TD.util.price(t.zone)})` : ""} · candle van ${when}. ${what}`,
       link: "#/week",
       symbol: t.symbol,
     };
@@ -353,7 +523,7 @@
     KEY, DEFAULT_RULES,
     keyOf, currentKey, planKey, planMonday, mondayOfKey, shiftKey, label, range,
     allWeeks, get, ensure, save, remove, onChange,
-    detect, bigRange, smallRange, position, suggestTriggers, mergeTriggers, mid,
+    detect, bigRange, smallRange, candidates, boxes, rangeStats, impulse, macro, MACRO, position, suggestTriggers, mergeTriggers, mid, ZONE,
     fetchEvents, mergeEvents, tradesIn, results,
     check, start,
   };

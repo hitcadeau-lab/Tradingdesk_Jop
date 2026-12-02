@@ -25,7 +25,7 @@
       crosshair: { mode: LC.CrosshairMode.Normal },
       localization: { locale: "nl-NL" },
     });
-    const series = chart.addCandlestickSeries({ upColor: COL.up, downColor: COL.down, wickUpColor: COL.up, wickDownColor: COL.down, borderVisible: false });
+    const series = chart.addCandlestickSeries(TD.util.candleSeries());
     series.setData(candles.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
 
     if (range) {
