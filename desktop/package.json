@@ -1,7 +1,7 @@
 {
   "name": "tradingdesk",
   "productName": "Tradingdesk",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "description": "Tradingdesk: range trading journal, portfolio en leerschool",
   "main": "main.js",
   "private": true,
@@ -10,9 +10,9 @@
   "repository": "github:hitcadeau-lab/Tradingdesk_Jop",
   "tradingdesk": {
     "repo": "hitcadeau-lab/Tradingdesk_Jop",
-    "shellVersion": 5,
+    "shellVersion": 6,
     "webMinShell": 5,
-    "releaseNotes": "Leerschool: nieuw onderwerp Leverage & margin, met 14 soorten opdrachten (margin, minimale en maximale leverage, liquidatie vóór of na je stop, fees in R, funding, ROE, scenario's) en een theorieblok."
+    "releaseNotes": "Nieuwe pagina Week: de grote ranges op de dagchart zoals Camille ze bekijkt (Range High, Mid Range, Range Low, rode zone, oude ranges, fib 0,382), met watchlist, plan, focus en alerts per pair, plus nieuws en weekdoelen. UX: menu in de volgorde van je werkwijze, Week als startpagina, nette bovenbalk op mobiel, checklist met één tik per antwoord, Portfolio met vier hoofdgetallen. Neutrale candles (wit/grijs) als instelling. Leerschool: onderwerp Weekvoorbereiding. Nieuwe .dmg nodig voor het automatisch ophalen van de nieuwskalender."
   },
   "scripts": {
     "copy-web": "node scripts/copy-web.js",
