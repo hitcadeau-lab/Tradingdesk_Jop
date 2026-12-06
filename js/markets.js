@@ -136,5 +136,14 @@ window.TD = window.TD || {};
     return true;
   }
 
-  TD.markets = { LIST, ticker, isKraken, symOf, info, short, tvSymbol, canonical, resolve, defaultWatchlist, migrate };
+  // Het echte aandeel achter een xStock ("KRAKEN:PF_AMZNXUSD" → "AMZN"), voor de lange
+  // koersgeschiedenis (Yahoo). Alleen voor aandelen; niet voor pre-IPO.
+  function underlying(t, market) {
+    const m = info(t);
+    if (m ? m.market !== "stock" || m.preIpo : market !== "stock") return null;
+    const s = symOf(t);
+    return s && /^PF_[A-Z0-9]+XUSD$/.test(s) ? s.slice(3).replace(/XUSD$/, "") : null;
+  }
+
+  TD.markets = { underlying, LIST, ticker, isKraken, symOf, info, short, tvSymbol, canonical, resolve, defaultWatchlist, migrate };
 })(window.TD);

@@ -38,18 +38,36 @@
 
   // ---------- Data ----------
   function list() {
-    const wl = S.getWatchlist().map((w) => ({ symbol: w.symbol, name: shortSym(w.symbol) }));
+    const wl = S.getWatchlist().map((w) => ({ symbol: w.symbol, name: shortSym(w.symbol), market: w.market }));
     return [...wl, ...CTX];
+  }
+  // Zo veel mogelijk dagcandles: crypto de hele Kraken-geschiedenis, aandelen de koers van
+  // het echte aandeel (xStocks volgen dat 1-op-1, maar bestaan op Kraken pas kort).
+  async function history(symbol, fresh) {
+    const D = TD.marketData;
+    const item = list().find((x) => x.symbol === symbol) || {};
+    const und = TD.markets && TD.markets.underlying(symbol, item.market);
+    if (und && D.stocksAvailable()) {
+      try {
+        const c = await D.candles(und, "1d", 2500, { fresh });
+        if (c.length > 60) return { candles: c, source: `${und} (het aandeel zelf)` };
+      } catch {
+        /* dan de Kraken-koersen */
+      }
+    }
+    return { candles: await D.candles(symbol, "1d", 2000, { fresh }), source: D.feedLabel(symbol) };
   }
   async function load(symbol, fresh = false) {
     const hit = cache.get(symbol);
     if (hit && !fresh && Date.now() - hit.at < 300000) return hit;
     let out;
     try {
-      const c = await TD.marketData.candles(symbol, "1d", 300, { fresh });
-      if (c.length < 40) throw new Error("Te weinig dagcandles.");
+      const { candles: c, source } = await history(symbol, fresh);
+      if (c.length < 40) throw new Error(`Nog te weinig koersgeschiedenis (${c.length} dagen) om een grote range te tekenen.`);
       const last = c[c.length - 1].close;
-      out = { at: Date.now(), candles: c, auto: W.bigRange(c, "1d"), options: W.candidates(c, 5), impulse: W.impulse(c), last, change: (last - c[c.length - 2].close) / c[c.length - 2].close };
+      // Ranges zoeken in het recente deel (ongeveer het laatste jaar); tonen doen we alles.
+      const recent = c.slice(-300);
+      out = { at: Date.now(), candles: c, source, auto: W.bigRange(recent, "1d"), options: W.candidates(recent, 5), impulse: W.impulse(c), last, change: (last - c[c.length - 2].close) / c[c.length - 2].close };
     } catch (e) {
       out = { at: Date.now(), error: String(e.message || e) };
     }
@@ -180,7 +198,8 @@
       return;
     }
     const rg = leading(week, sym);
-    root.querySelector("#wk-title").innerHTML = `<h3>${esc(item.name)} <span class="muted small">${price(d.last)} <em class="${d.change >= 0 ? "pos" : "neg"}">${pctTxt(d.change)}</em></span></h3>`;
+    const from = new Date(d.candles[0].time * 1000).toLocaleDateString("nl-NL", { month: "short", year: "numeric" });
+    root.querySelector("#wk-title").innerHTML = `<h3>${esc(item.name)} <span class="muted small">${price(d.last)} <em class="${d.change >= 0 ? "pos" : "neg"}">${pctTxt(d.change)}</em></span></h3><span class="muted small">${esc(d.source || "")} · vanaf ${esc(from)} · scroll of sleep om in te zoomen</span>`;
     root.querySelector("#wk-info").innerHTML = infoHTML(week, sym, item, d, rg);
     bindInfo(root);
     drawChart(el, d, rg, week);
@@ -291,9 +310,9 @@
       ray(from, rg.low, "#e6e8ec", "Range Low", LC.LineStyle.Solid, 2);
     }
     if (d.impulse && !d.impulse.recovered) s.createPriceLine({ price: d.impulse.key, color: "#82a8ff", lineWidth: 1, lineStyle: LC.LineStyle.Dashed, axisLabelVisible: true, title: "Fib 0,382" });
-    // Laat ongeveer het laatste jaar zien (dag) of alles (week).
+    // Alles laten zien; inzoomen met scrollen of slepen.
     const n = candles.length;
-    chart.timeScale().setVisibleLogicalRange({ from: tf === "1w" ? 0 : Math.max(0, n - 220), to: n + 8 });
+    chart.timeScale().fitContent();
 
     // Rode zone: een vlak rond de rand waar de koers nu zit (daar zoek je je trigger).
     if (rg) {

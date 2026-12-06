@@ -11,7 +11,7 @@
     "1h": { binance: "1h", yahoo: "60m", yahooRange: "60d", label: "1H", seconds: 3600 },
     "4h": { binance: "4h", yahoo: "60m", yahooRange: "200d", label: "4H", seconds: 14400, aggregate: 4 },
     // Grote ranges (weekvoorbereiding): dag- en weekcandles.
-    "1d": { binance: "1d", yahoo: "1d", yahooRange: "2y", label: "1D", seconds: 86400 },
+    "1d": { binance: "1d", yahoo: "1d", yahooRange: "10y", label: "1D", seconds: 86400 },
     "1w": { binance: "1w", yahoo: "1wk", yahooRange: "10y", label: "1W", seconds: 604800 },
   };
   const KRAKEN_RES = { "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d", "1w": "1w" };
@@ -42,7 +42,7 @@
     let lastErr;
     for (const host of BINANCE_HOSTS) {
       try {
-        const res = await fetch(`${host}/api/v3/klines?symbol=${encodeURIComponent(id)}&interval=${TF[tf].binance}&limit=${limit}`);
+        const res = await fetch(`${host}/api/v3/klines?symbol=${encodeURIComponent(id)}&interval=${TF[tf].binance}&limit=${Math.min(limit, 1000)}`);
         const data = await res.json();
         if (!res.ok || !Array.isArray(data)) throw new Error(data && data.msg ? data.msg : `HTTP ${res.status}`);
         return data.map((k) => ({ time: k[0] / 1000, open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] }));
