@@ -1,7 +1,7 @@
 {
   "name": "tradingdesk",
   "productName": "Tradingdesk",
-  "version": "1.23.0",
+  "version": "1.23.1",
   "description": "Tradingdesk: range trading journal, portfolio en leerschool",
   "main": "main.js",
   "private": true,
@@ -12,7 +12,7 @@
     "repo": "hitcadeau-lab/Tradingdesk_Jop",
     "shellVersion": 6,
     "webMinShell": 5,
-    "releaseNotes": "Nieuwe pagina Week: de grote ranges op de dagchart zoals Camille ze bekijkt (Range High, Mid Range, Range Low, rode zone, oude ranges, fib 0,382), met watchlist, plan, focus en alerts per pair, plus nieuws en weekdoelen. UX: menu in de volgorde van je werkwijze, Week als startpagina, nette bovenbalk op mobiel, checklist met één tik per antwoord, Portfolio met vier hoofdgetallen. Neutrale candles (wit/grijs) als instelling. Leerschool: onderwerp Weekvoorbereiding. Nieuwe .dmg nodig voor het automatisch ophalen van de nieuwskalender."
+    "releaseNotes": "Week: de grafiek toont nu de hele koersgeschiedenis (BTC vanaf 2022). Aandelen gebruiken de koers van het echte aandeel, zodat je jaren terug kunt kijken in plaats van alleen de korte Kraken-geschiedenis van de xStock."
   },
   "scripts": {
     "copy-web": "node scripts/copy-web.js",
